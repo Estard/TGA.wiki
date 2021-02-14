@@ -96,6 +96,7 @@ cmdBuffer = endCommandBuffer();
 Step 3. Execute and update
 ```cpp
 execute(cmdBuffer);
+present(window);
 updateBuffer(buffer, dataAddress, dataSize, offset);
 /* Repeat until satisfied */
 ```
