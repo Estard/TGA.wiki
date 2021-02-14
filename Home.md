@@ -93,10 +93,20 @@ dispatch(groupCountX, groupCountY, groupCountZ);
 cmdBuffer = endCommandBuffer();
 ```
 
-Step 3. Execute and update
+Step 3. Execute, present, update and repeat
 ```cpp
 execute(cmdBuffer);
 present(window);
 updateBuffer(buffer, dataAddress, dataSize, offset);
 /* Repeat until satisfied */
+```
+
+Simple window loop
+```cpp
+while(!Interface::windowShouldClose(window)){
+    Interface::nextFrame(window);
+    recordCommands();
+    executeCommands();
+    Interface::present(window);
+}
 ```
