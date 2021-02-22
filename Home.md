@@ -37,15 +37,18 @@ renderPass = createRenderPass({
     clearOperations,
     /*RasterizerConfig*/
     {
-        depthCompareOperation,
         frontFace,
         cullMode,
+        polygonMode
+    },
+    /*PerPixelOperations*/
+    {
+        depthCompareOperation,
         blendingEnabled,
         srcBlendFactor,
         dstBlendFactor,
         srcAlphaBlendFactor,
         dstAlphaBlendFactor,
-        polygonMode
     },
     /*InputLayout*/
     {{
