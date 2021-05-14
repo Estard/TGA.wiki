@@ -789,7 +789,7 @@ Die Namensgebung adaptiert die Konventionen von Vulkan und DirectX.
 Es existieren vier Farbkomponenten, r,g,b,a für jeweils den Rot-, Grün-, Blau- und Alpha-Kanal.
 Die Reihenfolge der Komponenten beschreibt die Reihenfolge im Speicher, wobei in der TGA im Gegensatz zu anderen APIs keine Reihenfolge außer rgba vorhanden ist.
 
-Hinter der Komponente folgt die Größe der Komponente in Bit, womit sich die Größe desgesamten Formats durch Addition der vorkommenden Komponenten bestimmen lässt.
+Hinter der Komponente folgt die Größe der Komponente in Bit, womit sich die Größe des gesamten Formats durch Addition der vorkommenden Komponenten bestimmen lässt.
 
 Als Suffix folgt, in welchem Format die Komponenten interpretiert werden.
 
