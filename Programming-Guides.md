@@ -1,3 +1,8 @@
+### Table of Contents
+- [Writing PNGs](#writing-pngs)
+- [Working with Image Data](#working-with-images)
+## Guides
+
 ### Writing PNGs
 #### General Procedure:
 Suppose you have some image data and want to save it as a png file using the `tga::writePNG()` function.
@@ -75,4 +80,90 @@ void saveImageAsPNG(Image const& myImage, glm::vec3 const& minPerChannel, glm::v
     tga::writePNG(imageName,myImage.width,myImage.heigth,tga::Format::r8g8b8_uint,pngData);
 }
 ```
+
+### Working with Images
+#### General Ideas:
+Suppose you have some image file that you want to work with in your code.
+The first step is to aquire the image data. For that, the functions `tga::loadImage()` and `tga::loadHDRImage()` can be used to load the raw image data.
+But the raw byte data isn't very convenient to work with. Since the interpretation of the image data is specific to the programs use-case, you will need to write needed functionality yourself.
+A structure that provides access to image data in a specific way is generally called a *sampler*.
+A general sampler could look like this:
+```cpp
+class Sampler
+{
+public:
+    Pixel sample(Coordinate);
+    void set(Coordinate, Pixel)
+private:
+    tga::Image myImage;
+};
+```
+A `Pixel` contains the information that should be extracted from the image. `Coordinate` contains values that specify the coordinates inside the image.
+The `sample` extracts the raw bytes from the image data and returns collected as a single pixel.
+The general sequence of events inside this function is like this:
+```cpp
+Pixel sample(Coordinate coordinate)
+{
+    size_t indexOfPixelStart = pixelToByteCoordinates(coordinate);
+    Pixel sampledPixel = defaultValuesForPixel;
+    for(uint32_t i = 0; i < myImage.components; i++){
+        size_t indexOfPixelComponent = indexOfPixelStart + i;
+        uint8_t extractedByte = myImage.data[indexOfPixelComponent];
+        sampledPixel.setComponent(i,extractedByte);
+    }
+    return sampledPixel;
+}
+```
+
+The set functionality works analogous to the sample methode
+```cpp
+void set(Coordinate coordinate, Pixel pixelValue)
+{
+    size_t indexOfPixelStart = pixelToByteCoordinates(coordinate);
+    for(uint32_t i = 0; i < myImage.components; i++){
+        size_t indexOfPixelComponent = indexOfPixelStart + i;
+        myImage.data[indexOfPixelComponent] = pixelValue.getComponent(i);
+    }
+}
+```
+
+#### Specialized Example:
+Suppose you need a sampler that extracts rgb values as a `glm::vec3` from an 2D image. If requested coordinates are outside of the image dimensions, the should be wrapped around to make the image repeat itself.
+The functionality could be part of a sampler class or a standalone function. Here is how it would look as a standalone function
+```cpp
+glm::vec3 sample(tga::Image const& myImage, uint32_t x, uint32_t y)
+{
+    // First, wrap the coordinates using modulo
+    x = x % myImage.width;
+    y = y % myImage.height;
+
+    // Second, caluclate the Pixel Coordinate inside the data array
+    // The size of a pixel in bytes is given with the 'components' member of tga::Image
+    size_t pixelStart = (x + y * myImage.width) * myImage.components;
+
+    // Third, initialize the return value with default values
+    glm::vec3 extractedPixel = glm::vec3(0);
+
+    // There is always have atleast one component inside a pixel
+    extractedPixel.r = myImage.data[pixelStart];
+
+    // When the image has only one component per pixel, it's a black and white image
+    // Black and white images as rgb have the same value inside every component, so we duplicate the values
+    if(myImage.components == 1)
+        extractedPixel.b = extractedPixel.g = extractedPixel.r;
+
+    // For 2 or more components, we set the green component
+    if(myImage.components >= 2)
+        extractedPixel.g = myImage.data[pixelStart + 1];
+
+    // For 3 or more components, we set the blue component
+    if(myImage.components >= 3)
+        extractedPixel.b = myImage.data[pixelStart + 2];
+
+    // We don't care about any alpha values so we are done
+    return extractedPixel;
+}
+```
+
+The implementation of a `set()` function is left as an exercise for the reader.
   
