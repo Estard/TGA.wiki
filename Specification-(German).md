@@ -159,7 +159,6 @@ enum class BufferUsage: uint32_t{
 - storage gibt an, dass der Buffer als Storage Buffer verwendet wird
 
 
-
 Der Inhalt eines Buffers kann aktualisiert werden mit der Interface Funktion:
 ```cpp
 void updateBuffer(Buffer buffer, uint8_t const *data, 
@@ -933,6 +932,7 @@ Bindet einen Index Buffer für die Verwendung bei drawIndexed
 
 - buffer ist ein valider _tga::Buffer_ Handle, der mit tga::BufferUsage::index erstellt wurde
 
+**Anmerkung**: Der Inhalt des Index Buffers wird als Array von 32 Bit großer, vorzeichenloser Integer interpretiert
 
 
 
