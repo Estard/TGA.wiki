@@ -13,7 +13,18 @@ Die aktuelle Entwicklungsversion ist derzeit Open-Source auf [https://github.com
 
 
 
-
+### Inhaltsübersicht
+- [Interface und Generelles Design](#interface-und-generelles-design)
+- [Ressourcen](#ressourcen)
+  - [Shader](#shader)
+  - [Buffer](#buffer)
+  - [Texture](#texture)
+  - [Window](#window)
+  - [RenderPass](#renderpass)
+  - [InputSet](#inputset)
+- [Formate](#formate)
+- [CommandBuffer](#command-buffer)
+- [Utility Funktions](#utility-funktionen) 
 
 
 ## Interface und Generelles Design
@@ -267,14 +278,14 @@ enum class AddressMode{
     clampBorder,
     clampEdge,
     repeat,
-    repeatMirrow
+    repeatMirror
 };
 ```
 
 - clampBorder gibt an, dass Pixel außerhalb der Grenzen in jeder Komponente Null als Wert haben
 - clampEdge gibt an, dass Pixel außerhalb der Grenzen den Wert des nächsten Pixels am Rand des Bildes annehmen
 - repeat gibt an, dass das Bild als Ganzes wiederholt wird, womit effektiv nur die Nachkommastellen der Texturkoordinaten betrachtet werden
-- repeatMirrow gibt an, dass das Bild als Ganzes wiederholt wird, jedoch bei jeder Überschreitung einer Ganzzahl Grenze gespiegelt wird.
+- repeatMirror gibt an, dass das Bild als Ganzes wiederholt wird, jedoch bei jeder Überschreitung einer Ganzzahl Grenze gespiegelt wird.
 
 
 
@@ -1044,7 +1055,7 @@ Rückgabewert ist ein mit der übergebenen Interface Instance assoziierter _tga:
 
 
 
-Für das direkte Laden einer Datei in eine GPU Texture existiert die Funktion:
+Für das direkte Laden einer Datei in eine GPU Texture existieren die Funktionen:
 ```cpp
 TextureBundle loadTexture(std::string const& filepath, 
                             tga::Format format, 
@@ -1052,10 +1063,19 @@ TextureBundle loadTexture(std::string const& filepath,
                             std::shared_ptr<tga::Interface> tgai, 
                             bool doGammaCorrection);
 ```
-
+und
+```cpp
+TextureBundle loadTexture(std::string const& filepath, 
+                            tga::Format format, 
+                            tga::SamplerMode samplerMode,
+                            tga::AddressMode addressMode,
+                            std::shared_ptr<tga::Interface> tgai, 
+                            bool doGammaCorrection);
+```
 - filepath ist der Pfad zur Bilddatei im Dateisystem
 - format ist ein Wert des _tga::Format_ enums und gibt an, in welches Format die Pixel übertragen werden sollen
 - samplerMode entspricht dem samplerMode der _tga::TextureInfo_ struct
+- addressMode entspricht dem addressMode der _tga::TextureInfo_ struct
 - tgai ist ein Pointer auf eine TGA Implementierung, die für das Erstellen verwendet werden soll
 - doGammaCorrection gibt an, ob beim Laden eines HDR Bildes die Werte von linear zu sRGB konvertiert werden sollen
 
