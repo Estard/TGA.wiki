@@ -24,7 +24,7 @@ Die aktuelle Entwicklungsversion ist derzeit Open-Source auf [https://github.com
   - [InputSet](#inputset)
 - [Formate](#formate)
 - [CommandBuffer](#command-buffer)
-- [Utility Funktions](#utility-funktionen) 
+- [Utility Funktionen](#utility-funktionen) 
 
 
 ## Interface und Generelles Design
@@ -1155,12 +1155,12 @@ Für das Laden und Speichern von Bilddaten wurde die Open Source MIT Bibliothek 
 
 Für das Laden einer Wavefront OBJ Datei existiert die Funktion:
 ```cpp
-OBJ loadOBJ(std::string const& filepath);
+Obj loadObj(std::string const& filepath);
 ```
 
 - filepath ist der Pfad zur OBJ Datei im Dateisystem
 
-Rückgabewert ist ein OBJ struct, welche wie folgt aufgebaut ist:
+Rückgabewert ist ein Obj struct, welches wie folgt aufgebaut ist:
 ```cpp
 struct Obj{
     std::vector<tga::Vertex> vertexBuffer;
