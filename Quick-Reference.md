@@ -21,7 +21,9 @@ texture = createTexture({
     dataAddress,
     dataSize,
     samplerMode,
-    repeatMode
+    addressMode,
+    textureType,
+    depthLayers
     });
 
 window = createWindow({
