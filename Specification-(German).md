@@ -14,17 +14,22 @@ Die aktuelle Entwicklungsversion ist derzeit Open-Source auf [https://github.com
 
 
 ### Inhaltsübersicht
-- [Interface und Generelles Design](#interface-und-generelles-design)
-- [Ressourcen](#ressourcen)
-  - [Shader](#shader)
-  - [Buffer](#buffer)
-  - [Texture](#texture)
-  - [Window](#window)
-  - [RenderPass](#renderpass)
-  - [InputSet](#inputset)
-- [Formate](#formate)
-- [CommandBuffer](#command-buffer)
-- [Utility Funktionen](#utility-funktionen) 
+- [TGA Spezifikation](#tga-spezifikation)
+    - [Inhaltsübersicht](#inhaltsübersicht)
+  - [Interface und Generelles Design](#interface-und-generelles-design)
+  - [Ressourcen](#ressourcen)
+    - [Management](#management)
+    - [Shader](#shader)
+    - [Buffer](#buffer)
+    - [Texture](#texture)
+    - [Window](#window)
+    - [RenderPass](#renderpass)
+    - [InputSet](#inputset)
+  - [Formate](#formate)
+  - [Command Buffer](#command-buffer)
+    - [Verwendung](#verwendung)
+    - [GPU Befehle](#gpu-befehle)
+  - [Utility Funktionen](#utility-funktionen)
 
 
 ## Interface und Generelles Design
@@ -159,7 +164,8 @@ enum class BufferUsage: uint32_t{
     uniform = 0x1,
     vertex = 0x2,
     index = 0x4,
-    storage = 0x8
+    storage = 0x8,
+    indirect = 0x10
 };
 ```
 
@@ -168,6 +174,7 @@ enum class BufferUsage: uint32_t{
 - vertex gibt an, dass der Buffer als Vertex Buffer verwendet wird
 - index gibt an, dass der Buffer als Index Buffer verwendet wird
 - storage gibt an, dass der Buffer als Storage Buffer verwendet wird
+- indirect gibt an, dass der Buffer als Input für draw*Indirect Befehle verwendet wird
 
 
 Der Inhalt eines Buffers kann aktualisiert werden mit der Interface Funktion:
@@ -251,7 +258,10 @@ struct TextureInfo{
 - depthLayers beschreibt bei 3D Texturen die Tiefe ansonsten die Anzahl an Ebenen der Texture 
 
 
-Die Parameter samplerMode, addressMode, textureType und depthLayers bekommen im Konstruktor Standardwerte zugewiesen und müssen nicht explizit bei jeder Texture angegeben werden.
+**Anmerkung**: Für _format_ sollten 3-Komponentend (z.B. rgb_unrom) vermieden werden, da auf diese Formate oft keine Schreibzugriffe gestattet sind. Damit erweist sich auch das initiale Erstellen der Texture als problematisch. Es wird empfohlen, auf 4-Komponenten zu padden.
+
+
+**Anmerkung**: Die Parameter samplerMode, addressMode, textureType und depthLayers bekommen im Konstruktor Standardwerte zugewiesen und müssen nicht explizit bei jeder Texture angegeben werden. Es ist empfehlenswert sich zu vergewissern, dass die Standardwerte tatsächlich der gewünschten Nutzungweise gerecht werden.
 
 
 
@@ -472,7 +482,7 @@ Die RenderPassInfo struct ist wie folgt definiert:
 ```cpp
 struct RenderPassInfo{
     std::vector<Shader> shaderStages; 
-    std::variant<Texture, Window> renderTarget; 
+    std::variant<Texture, Window, std::vector<Texture>> renderTarget; 
     ClearOperation clearOperations; 
     RasterizerConfig rasterizerConfig; 
     PerPixelOperations perPixelOperations; 
@@ -482,12 +492,15 @@ struct RenderPassInfo{
 ```
 
 - shaderStages enthält entweder einen Vertex Shader und einen Fragment Shader oder einen einzelnen Compute Shader
-- renderTarget ist das Ziel der Render Operationen, also wohin das Ergebnis gespeichert wird. Dies kann eine Texture oder ein Window sein.
+- renderTarget ist das Ziel der Render Operationen, also wohin das Ergebnis gespeichert wird. Dies kann eine oder mehrere Texturen oder ein einzelnes Window sein.
 - clearOperations ist ein Wert des _tga::ClearOperation_ enums
 - rasterizerConfig ist eine Instanz der _tga::RasterizerConfig_ struct
 - perPixelOperations ist eine Instanz der _tga::PerPixelOperations_ struct
 - inputLayout ist eine Instanz der _tga::InputLayout_ struct
 - vertexLayout ist eine Instanz der _tga::VertexLayout_ struct
+
+**Anmerkung**: Die maximale Anzahl an Texturen bei _renderTarget_ ist von Hardware Limitierungen abhängig. Derzeit gängige Limits erlauben idr. mindestens 4 Texturen.
+
 
 Die structs der RenderPassInfo bekommen im Konstruktor Standardwerte zugewiesen und müssen nur bei Bedarf explizit angegeben werden.
 
@@ -848,7 +861,11 @@ enum class Format{
     r32g32b32_sfloat,
     r32g32b32a32_uint,
     r32g32b32a32_sint,
-    r32g32b32a32_sfloat
+    r32g32b32a32_sfloat,
+    r16_sfloat,
+    r16g16_sfloat,
+    r16g16b16_sfloat,
+    r16g16b16a16_sfloat
 };
 ```
 
@@ -973,6 +990,34 @@ Ruft den Vertex Shader (vertexCount x instanceCount)-mal auf.
 **Anmerkung**: Der Aufruf von draw ist erst nach einem Aufruf von setRenderPass gestattet.
 Je nach verwendetem Vertex Shader ist ein Aufruf von bindVertexBuffer nicht notwendig.
 
+```cpp
+void drawIndirect(Buffer buffer, uint32_t drawCount, 
+                    size_t offset, uint32_t stride);
+```
+Ähnlich zu _Interface::draw()_, aber liest die benötigten Parameter aus _buffer_
+
+- buffer ist ein valider _tga::Buffer_ Handle, der mit tga::BufferUsage::indirect erstellt wurde. Der Inhalt des Buffers wird als Instanz von _tga::DrawIndirectCommand_ interpretiert.
+- drawCount ist die Anzahl an indirekt ausführenden _Interface::draw()_ Befehlen.
+- offset ist der Offset des ersten _tga::DrawIndirectCommand_ vom Start des Indirect Buffers.
+- stride gibt bei drawCount>1 den Abstand zwischen aufeinanderfolgenden Instanzen von _tga::DrawIndirectCommand_ an.
+
+
+Die _tga::DrawIndirectCommand_ struct definiert, wie der Inhalt des Buffers bei einem Aufruf von _Interface::drawIndirect()_ interpretiert wird. Die struct hat die folgenden Parameter:
+```cpp
+struct DrawIndirectCommand {
+    uint32_t vertexCount;
+    uint32_t instanceCount;
+    uint32_t firstVertex;
+    uint32_t firstInstance;
+};
+```
+
+- vertexCount ist die Anzahl der Vertices, für die der Vertex Shader aufgerufen wird
+- instanceCount ist die Anzahl an Instanzen bei instanced rendering
+- firstVertex ist der Index des ersten Vertex innerhalb des aktuellen Vertex Buffers
+- firstInstance ist der Index der ersten Instanz bei instanced rendering
+
+**Anmerkung**: Die Reihenfolge der Argumente unterscheidet sich zu einem regulärem Aufruf von _Interface::draw()_, um den Inhalt des Buffers direkt an die unterliegende Grafik-API weiterzugeben.
 
 
 ```cpp
@@ -991,6 +1036,38 @@ Ruft den Vertex Shader (indexCount x instanceCount)-mal auf.
 **Anmerkung**: Der Aufruf von drawIndexed ist erst nach einem Aufruf von setRenderPass und einem Aufruf von bindIndexBuffer gestattet.
 Je nach verwendetem Vertex Shader ist ein Aufruf von bindVertexBuffer nicht notwendig.
 
+
+
+```cpp
+void drawIndexedIndirect(Buffer buffer, uint32_t drawCount, 
+                    size_t offset, uint32_t stride);
+```
+Ähnlich zu _Interface::drawIndexed()_, aber liest die benötigten Parameter aus _buffer_
+
+- buffer ist ein valider _tga::Buffer_ Handle, der mit tga::BufferUsage::indirect erstellt wurde. Der Inhalt des Buffers wird als Instanz von _tga::DrawIndexedIndirectCommand interpretiert.
+- drawCount ist die Anzahl an indirekt ausführenden _Interface::drawIndexed()_ Befehlen.
+- offset ist der Offset des ersten _tga::DrawIndexedIndirectCommand_ vom Start des Indirect Buffers.
+- stride gibt bei drawCount>1 den Abstand zwischen aufeinanderfolgenden Instanzen von _tga::DrawIndexedIndirectCommand_ an.
+
+
+Die _tga::DrawIndexedIndirectCommand_ struct definiert, wie der Inhalt des Buffers bei einem Aufruf von _Interface::drawIndexedIndirect()_ interpretiert wird. Die struct hat die folgenden Parameter:
+```cpp
+struct DrawIndexedIndirectCommand {
+    uint32_t indexCount;
+    uint32_t instanceCount;
+    uint32_t firstIndex;
+    int32_t vertexOffset;
+    uint32_t firstInstance;
+};
+```
+
+- indexCount ist die Anzahl der Vertices, für die der Vertex Shader aufgerufen wird
+- instanceCount ist die Anzahl an Instanzen bei instanced rendering
+- firstIndex ist der Index des ersten Index innerhalb des aktuellen Index Buffers
+- vertexOffset ist der Offset des ersten Vertex vom Start des aktuellen Vertex Buffers
+- firstInstance ist der Index der ersten Instanz bei instanced rendering
+
+**Anmerkung**: Die Reihenfolge der Argumente unterscheidet sich zu einem regulärem Aufruf von _Interface::drawIndexed()_, um den Inhalt des Buffers direkt an die unterliegende Grafik-API weiterzugeben.
 
 
 ```cpp
